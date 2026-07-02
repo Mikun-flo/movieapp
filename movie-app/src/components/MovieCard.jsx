@@ -1,15 +1,19 @@
 import React from 'react'
 
 const MovieCard = ({ movie: { title, vote_average, poster_path, release_date, original_language } }) => {
+  const posterSrc = poster_path
+    ? `https://image.tmdb.org/t/p/w500${poster_path}`
+    : "/no-movie.png";
+
   return (
     <div className="movie-card">
       <img
-        src={
-          poster_path
-            ? `https://image.tmdb.org/t/p/w500${poster_path}`
-            : "/no-movie.png"
-        }
+        src={posterSrc}
         alt={title}
+        onError={(event) => {
+          event.currentTarget.src = "/no-movie.png";
+          event.currentTarget.onerror = null;
+        }}
       />
 
       <div className="mt-4">
