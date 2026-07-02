@@ -2,12 +2,14 @@ import { useEffect, useState } from "react";
 import Search from "./components/Search.jsx";
 import Spinner from "./components/Spinner.jsx";
 import MovieCard from "./components/MovieCard.jsx";
+import { useDebounce } from "react-use";
+import { updateSearchCount } from "./appwrite.js";
 
 const API_BASE_URL = "https://api.themoviedb.org/3";
 
 const API_KEY = import.meta.env.VITE_TMDB_API_KEY;
 
-const API_OPTIONS = {
+const API_OPTIONS = { 
   method: "GET",
   headers: {
     accept: "application/json",
@@ -20,13 +22,25 @@ const App = () => {
   const [errorMessage, setErrorMessage] = useState('');
   const [movieList, setMovieList] = useState([]); 
   const [isLoading, setIsLoading] = useState(false);
+  const [debouncedSearchTerm, setDebouncedSearchTerm] = useState('');  
 
- const fetchMovies = async () => {
+  //Debounce the search term to prevent making too many API requests while the user is typing. The API request will only be made after the user has stopped typing for 500 milliseconds.
+  useDebounce(
+    () => {
+      setDebouncedSearchTerm(searchTerm);
+    },
+    500,
+    [searchTerm]
+  );
+
+ const fetchMovies = async (query = '') => {
   setIsLoading(true);
   setErrorMessage(''); 
 
   try {
-    const endpoint = `${API_BASE_URL}/discover/movie?sort_by=popularity.desc`; 
+    const endpoint = query
+    ? `${API_BASE_URL}/search/movie?query=${(encodeURIComponent(query))}`
+    : `${API_BASE_URL}/discover/movie?sort_by=popularity.desc`;
 
     const response = await fetch(endpoint, API_OPTIONS);
 
@@ -43,6 +57,10 @@ const App = () => {
     }
 
     setMovieList(data.results ||[] );
+
+    if(query && data.results.length > 0) {
+      await updateSearchCount(query, data.results[0]);
+    }
   } catch (error) {
     console.error("Error fetching movies:", `${error}`);
     setErrorMessage("Error fetching movies. Please try again later.");
@@ -52,8 +70,8 @@ const App = () => {
 }
 
  useEffect(() => {
-  fetchMovies();  
- }, []);
+  fetchMovies(searchTerm);  
+ }, [searchTerm]);
 
   return (
     <main>
